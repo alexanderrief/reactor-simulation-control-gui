@@ -11,7 +11,7 @@ from gui.views.main_window import MainWindow
 def main() -> None:
     root = tk.Tk()
     root.title("PR Simulation & Regelung – Steuerzentrale")
-    root.minsize(1000, 1500)
+    root.minsize(520, 480)
     view = MainWindow(root)
     MainPresenter(view)
     root.mainloop()

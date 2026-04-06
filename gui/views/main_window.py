@@ -9,6 +9,42 @@ from typing import Any, Callable, Dict, List, Optional
 from gui.registry.components import list_controller_ids, list_models, list_solvers
 
 
+def _scrollable_notebook_host(parent: tk.Widget) -> tuple[tk.Canvas, ttk.Notebook]:
+    """
+    Notebook in einem vertikal scrollbaren Bereich: keine künstliche Leerfläche unter
+    den Formularen; bei kleinem Fenster bleibt die Fortschrittszeile unten sichtbar.
+    """
+    canvas = tk.Canvas(parent, highlightthickness=0)
+    vsb = ttk.Scrollbar(parent, orient="vertical", command=canvas.yview)
+    inner = ttk.Frame(canvas)
+    inner_id = canvas.create_window((0, 0), window=inner, anchor="nw")
+
+    def _on_inner_configure(_event: tk.Event) -> None:
+        canvas.configure(scrollregion=canvas.bbox("all"))
+
+    inner.bind("<Configure>", _on_inner_configure)
+
+    def _on_canvas_configure(event: tk.Event) -> None:
+        canvas.itemconfigure(inner_id, width=max(int(event.width) - 1, 1))
+
+    canvas.bind("<Configure>", _on_canvas_configure)
+    canvas.configure(yscrollcommand=vsb.set)
+    canvas.grid(row=0, column=0, sticky="nsew")
+    vsb.grid(row=0, column=1, sticky="ns")
+    parent.columnconfigure(0, weight=1)
+    parent.rowconfigure(0, weight=1)
+
+    def _on_mousewheel(event: tk.Event) -> None:
+        canvas.yview_scroll(int(-1 * (event.delta / 120)), "units")
+
+    canvas.bind("<Enter>", lambda _e: canvas.bind_all("<MouseWheel>", _on_mousewheel))
+    canvas.bind("<Leave>", lambda _e: canvas.unbind_all("<MouseWheel>"))
+
+    nb = ttk.Notebook(inner)
+    nb.pack(fill=tk.X, expand=False)
+
+    return canvas, nb
+
 
 def _row(parent: tk.Widget, r: int, label: str, var: tk.Variable) -> None:
     ttk.Label(parent, text=label).grid(row=r, column=0, sticky="w", padx=4, pady=2)
@@ -46,8 +82,9 @@ class MainWindow(ttk.Frame):
         )
         ttk.Button(bar, text="Plot als PNG", command=self._export_png_click).pack(side=tk.RIGHT)
 
-        nb = ttk.Notebook(self)
-        nb.grid(row=1, column=0, sticky="nsew", pady=(0, 4))
+        mid = ttk.Frame(self)
+        mid.grid(row=1, column=0, sticky="nsew", pady=(0, 2))
+        _, nb = _scrollable_notebook_host(mid)
         self._build_tab_open(nb)
         self._build_tab_closed(nb)
         self._build_tab_params(nb)
@@ -55,7 +92,7 @@ class MainWindow(ttk.Frame):
         self.progress_percent = tk.DoubleVar(value=0.0)
         self.progress_pct_text = tk.StringVar(value="0 %")
         prog = ttk.Frame(self)
-        prog.grid(row=2, column=0, sticky="ew", pady=(4, 0))
+        prog.grid(row=2, column=0, sticky="ew", pady=(2, 0))
         prog.columnconfigure(1, weight=1)
         ttk.Label(prog, text="Fortschritt (Simulation):").grid(
             row=0, column=0, sticky="w", padx=(0, 8)
