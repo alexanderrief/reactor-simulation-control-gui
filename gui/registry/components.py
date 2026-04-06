@@ -1,25 +1,25 @@
 """
-Registrierte Fabriken für Modelle, Solver und Controller
+Registrierte Fabriken für Modelle, Solver und Controller.
 
-Flatness ist über create_flatness_function angebunden.
+Nur Zustandsrückführung mit Vorfilter und Flatness + Zustandsrückführung (Feedforward).
 """
 
 from __future__ import annotations
 
-from typing import Any, Callable, Dict, List, Tuple
+from typing import Any, Dict, List
 
 import numpy as np
 
-from libs.controllers import (
-    FlatnessFeedbackController,
-    LQRController,
-    StateFeedbackController,
-)
+from libs.controllers import FlatnessFeedbackController, StateFeedbackController
 from libs.controllers.base import Controller
 from libs.feedforward import create_flatness_function
 from libs.models import ReactorModel, SensorReactorModel
 from libs.observers import ReactorLuenbergerObserver
 from libs.solvers import EulerFixedSolver, RK4FixedSolver, ScipyIvpSolver
+
+# Öffentliche Controller-IDs (müssen mit build_controller übereinstimmen)
+CONTROLLER_FLATNESS = "Flatness + Zustandsrückführung"
+CONTROLLER_STATE_FEEDBACK = "Zustandsrückführung + Vorfilter"
 
 
 def list_models() -> List[str]:
@@ -31,7 +31,7 @@ def list_solvers() -> List[str]:
 
 
 def list_controller_ids() -> List[str]:
-    return ["Flatness + Zustandsrückführung", "Zustandsrückführung + Vorfilter",  "LQR"]
+    return [CONTROLLER_FLATNESS, CONTROLLER_STATE_FEEDBACK]
 
 
 def _make_model(name: str, params: Dict[str, Any]):
@@ -51,7 +51,7 @@ def build_solver(
     *,
     rtol: float = 1e-6,
     atol: float = 1e-8,
-) -> Any:
+):
     if name == "SciPy RK45":
         return ScipyIvpSolver(method="RK45", rtol=rtol, atol=atol)
     if name == "RK4 (fest)":
@@ -80,25 +80,18 @@ def build_controller(
     A, B = obs.A_aug, obs.B_aug
     x_op, u_op = obs.x_op_aug, obs.u_op
 
-    if controller_id == "Zustandsrückführung + Vorfilter":
+    if controller_id == CONTROLLER_STATE_FEEDBACK:
         K = np.asarray(spec["K"], dtype=float).reshape(1, -1)
         r = float(spec["r"])
         return StateFeedbackController(A, B, C_XB, x_op, u_op, r, K=K)
 
-    if controller_id == "Flatness + Rückführung":
+    if controller_id == CONTROLLER_FLATNESS:
         K = np.asarray(spec["K"], dtype=float).reshape(1, -1)
         b = np.asarray(spec["b"], dtype=float).flatten()
         y0 = float(spec["y0"])
         y1 = float(spec["y1"])
         T_ff = float(spec["T_ff"])
         u_ff = create_flatness_function(b.tolist(), y0, y1, T_ff)
-        return FlatnessFeedbackController(
-            A, B, C_XB, x_op, u_op, u_ff, K=K
-        )
-
-    if controller_id == "LQR":
-        Q = np.diag(np.asarray(spec["Q_diag"], dtype=float).flatten())
-        R = np.asarray(spec["R"], dtype=float).reshape(1, 1)
-        return LQRController(A, B, x_op, u_op, Q, R)
+        return FlatnessFeedbackController(A, B, C_XB, x_op, u_op, u_ff, K=K)
 
     raise ValueError(f"Unbekannter Regler: {controller_id}")

@@ -7,10 +7,7 @@ import numpy as np
 from libs.controllers.base import Controller
 from libs.observers.reactor_luenberger import ReactorLuenbergerObserver
 from libs.simulation.result import SimulationResult
-from libs.solvers.base import Solver
-from libs.solvers.fixed_step import EulerFixedSolver, RK4FixedSolver
-from libs.solvers.fixed_step import euler_fixed_step, rk4_fixed_step
-from libs.solvers.scipy_ivp import ScipyIvpSolver
+from libs.solvers.base import ProgressCallback, Solver
 
 
 class ClosedLoopSimulation:
@@ -38,6 +35,8 @@ class ClosedLoopSimulation:
         xhat0: np.ndarray,
         t_eval: np.ndarray,
         solver: Solver,
+        *,
+        progress_callback: ProgressCallback = None,
     ) -> SimulationResult:
         x0 = np.asarray(x0, dtype=float).flatten()
         xhat0 = np.asarray(xhat0, dtype=float).flatten()
@@ -49,23 +48,13 @@ class ClosedLoopSimulation:
                 self.obs.ode_observer(t, z, u, self.noise, self.mode), dtype=float
             ).flatten()
 
-        if isinstance(solver, ScipyIvpSolver):
-            t, Z = solver.integrate(
-                rhs,
-                (float(t_eval[0]), float(t_eval[-1])),
-                z0,
-                t_eval=t_eval,
-            )
-        elif isinstance(solver, RK4FixedSolver):
-            Z = rk4_fixed_step(rhs, z0, t_eval)
-            t = t_eval
-        elif isinstance(solver, EulerFixedSolver):
-            Z = euler_fixed_step(rhs, z0, t_eval)
-            t = t_eval
-        else:
-            t, Z = solver.integrate(
-                rhs, (float(t_eval[0]), float(t_eval[-1])), z0, t_eval=t_eval
-            )
+        t, Z = solver.integrate(
+            rhs,
+            (float(t_eval[0]), float(t_eval[-1])),
+            z0,
+            t_eval=t_eval,
+            progress_callback=progress_callback,
+        )
 
         if self.noise:
             Z[3, :] += np.random.normal(

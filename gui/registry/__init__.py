@@ -1,4 +1,6 @@
 from gui.registry.components import (
+    CONTROLLER_FLATNESS,
+    CONTROLLER_STATE_FEEDBACK,
     build_controller,
     build_model,
     build_observer,
@@ -9,6 +11,8 @@ from gui.registry.components import (
 )
 
 __all__ = [
+    "CONTROLLER_FLATNESS",
+    "CONTROLLER_STATE_FEEDBACK",
     "list_models",
     "list_solvers",
     "list_controller_ids",

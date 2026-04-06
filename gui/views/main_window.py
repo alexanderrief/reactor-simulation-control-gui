@@ -1,13 +1,12 @@
 """Hauptfenster: Tabs Open-Loop, Closed-Loop, Streckenparameter."""
 
-from __future__ import annotations 
+from __future__ import annotations
 
 import tkinter as tk
-from tkinter import filedialog, messagebox, ttk
+from tkinter import ttk
 from typing import Any, Callable, Dict, List, Optional
 
 from gui.registry.components import list_controller_ids, list_models, list_solvers
-from gui.views.plotting_panel import PlottingPanel
 
 
 
@@ -29,6 +28,8 @@ class MainWindow(ttk.Frame):
         self.columnconfigure(0, weight=1)
         self.rowconfigure(1, weight=1)
 
+        self.status_var = tk.StringVar(value="Bereit. Plots erscheinen in separaten Fenstern.")
+
         self._on_run_open: Optional[Callable[[], None]] = None
         self._on_run_closed: Optional[Callable[[], None]] = None
         self._on_save_params: Optional[Callable[[], None]] = None
@@ -46,14 +47,33 @@ class MainWindow(ttk.Frame):
         ttk.Button(bar, text="Plot als PNG", command=self._export_png_click).pack(side=tk.RIGHT)
 
         nb = ttk.Notebook(self)
-        nb.grid(row=1, column=0, sticky="nsew", pady=(0, 8))
+        nb.grid(row=1, column=0, sticky="nsew", pady=(0, 4))
         self._build_tab_open(nb)
         self._build_tab_closed(nb)
         self._build_tab_params(nb)
 
-        self.plot_panel = PlottingPanel(self)
-        self.plot_panel.grid(row=2, column=0, sticky="nsew")
-        self.rowconfigure(2, weight=1)
+        self.progress_percent = tk.DoubleVar(value=0.0)
+        self.progress_pct_text = tk.StringVar(value="0 %")
+        prog = ttk.Frame(self)
+        prog.grid(row=2, column=0, sticky="ew", pady=(4, 0))
+        prog.columnconfigure(1, weight=1)
+        ttk.Label(prog, text="Fortschritt (Simulation):").grid(
+            row=0, column=0, sticky="w", padx=(0, 8)
+        )
+        ttk.Progressbar(
+            prog,
+            variable=self.progress_percent,
+            maximum=100.0,
+            mode="determinate",
+            length=320,
+        ).grid(row=0, column=1, sticky="ew")
+        ttk.Label(prog, textvariable=self.progress_pct_text, width=9).grid(
+            row=0, column=2, padx=(8, 0)
+        )
+
+        ttk.Label(self, textvariable=self.status_var, wraplength=900).grid(
+            row=3, column=0, sticky="ew", pady=(4, 0)
+        )
 
     def _export_csv_click(self) -> None:
         if self._on_export_csv:
@@ -62,6 +82,12 @@ class MainWindow(ttk.Frame):
     def _export_png_click(self) -> None:
         if self._on_export_png:
             self._on_export_png()
+
+    def set_simulation_progress(self, fraction: float) -> None:
+        """Fortschritt 0…1 für die laufende Simulation (Hauptthread)."""
+        p = max(0.0, min(1.0, float(fraction)))
+        self.progress_percent.set(p * 100.0)
+        self.progress_pct_text.set(f"{p * 100:.1f} %")
 
     def set_run_open_callback(self, cb: Callable[[], None]) -> None:
         self._on_run_open = cb
@@ -163,10 +189,11 @@ class MainWindow(ttk.Frame):
         nb.add(tab, text="Closed-Loop")
         tab.columnconfigure(1, weight=1)
 
-        self.cl_controller = tk.StringVar(value="Flatness + Rückführung")
+        self.cl_controller = tk.StringVar(value=list_controller_ids()[0])
+        # Adaptiver SciPy-Solver ist robuster für nichtlinearen Closed-Loop (RK4 kann instabil werden).
         self.cl_solver = tk.StringVar(value="SciPy RK45")
         self.cl_mode = tk.StringVar(value="nonlinear")
-        self.cl_noise = tk.BooleanVar(value=True)
+        self.cl_noise = tk.BooleanVar(value=False)
         self.cl_L = tk.StringVar(value="-0.1, 5, 5, 1, 0.01")
         self.cl_t0 = tk.StringVar(value="0")
         self.cl_t1 = tk.StringVar(value="400")
@@ -184,9 +211,6 @@ class MainWindow(ttk.Frame):
         self.cl_ff_y1 = tk.StringVar(value="0.5")
         self.cl_ff_T = tk.StringVar(value="300")
         self.cl_ff_K = tk.StringVar(value="10, 100, 100, 50, 1")
-        # LQR
-        self.cl_lqr_Q = tk.StringVar(value="1, 1, 1, 1, 1")
-        self.cl_lqr_R = tk.StringVar(value="1")
 
         r = 0
         ttk.Label(tab, text="Controller").grid(row=r, column=0, sticky="w")
@@ -254,15 +278,6 @@ class MainWindow(ttk.Frame):
         _row(tab, r, "T (Übergang)", self.cl_ff_T)
         r += 1
         _row(tab, r, "K", self.cl_ff_K)
-        r += 1
-
-        ttk.Label(tab, text="LQR: diag(Q), R", font=("Segoe UI", 9, "bold")).grid(
-            row=r, column=0, columnspan=2, sticky="w", pady=(8, 0)
-        )
-        r += 1
-        _row(tab, r, "Q (5 diagonal)", self.cl_lqr_Q)
-        r += 1
-        _row(tab, r, "R (Skalar)", self.cl_lqr_R)
         r += 1
 
         ttk.Button(tab, text="Simulation starten", command=self._run_closed_click).grid(

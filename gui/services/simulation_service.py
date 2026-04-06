@@ -10,6 +10,7 @@ import numpy as np
 from libs.parameter import params as default_params
 from libs.simulation import ClosedLoopSimulation, OpenLoopSimulation
 from libs.simulation.result import SimulationResult
+from libs.solvers.base import ProgressCallback
 
 from gui.registry.components import (
     build_controller,
@@ -47,6 +48,7 @@ class SimulationService:
         x_A_s0: float | None = None,
         dx_A_s0: float | None = None,
         with_noise: bool = False,
+        progress_callback: ProgressCallback = None,
     ) -> SimulationResult:
         plant = build_model(model_name, self._p)
         solver = build_solver(solver_name, rtol=rtol, atol=atol)
@@ -55,7 +57,14 @@ class SimulationService:
 
         if model_name.startswith("ReactorModel"):
             return sim.run_reactor(
-                model_type, T0, x_A0, x_B0, P, t_span, t_eval
+                model_type,
+                T0,
+                x_A0,
+                x_B0,
+                P,
+                t_span,
+                t_eval,
+                progress_callback=progress_callback,
             )
 
         x_as = float(x_A_s0 if x_A_s0 is not None else x_A0)
@@ -71,6 +80,7 @@ class SimulationService:
             t_span,
             t_eval,
             with_noise=with_noise,
+            progress_callback=progress_callback,
         )
 
     def run_closed_loop(
@@ -88,6 +98,7 @@ class SimulationService:
         atol: float = 1e-8,
         x0: np.ndarray | None = None,
         xhat0: np.ndarray | None = None,
+        progress_callback: ProgressCallback = None,
     ) -> SimulationResult:
         obs = build_observer(self._p, L=L_vec)
         ctrl = build_controller(controller_id, obs, controller_spec)
@@ -104,7 +115,13 @@ class SimulationService:
         else:
             xhat0 = np.asarray(xhat0, dtype=float).flatten()
 
-        return sim.run(x0, xhat0, t_eval, solver)
+        return sim.run(
+            x0,
+            xhat0,
+            t_eval,
+            solver,
+            progress_callback=progress_callback,
+        )
 
 
 def default_streckenparameter() -> Dict[str, Any]:

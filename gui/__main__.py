@@ -1,4 +1,4 @@
-"""Start: python -m gui  (im Projektroot)."""
+"""Start im Projektroot: ``python -m gui`` (nicht ``python gui -m``)."""
 
 from __future__ import annotations
 

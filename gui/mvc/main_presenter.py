@@ -4,12 +4,14 @@ from __future__ import annotations
 
 import threading
 from tkinter import filedialog, messagebox
-from typing import Any, Dict, List
+from typing import Any, Callable, Dict
 
 import numpy as np
 
 from gui.mvc.state import AppState
+from gui.registry.components import CONTROLLER_FLATNESS, CONTROLLER_STATE_FEEDBACK
 from gui.services.plot_export import export_figure_png
+from gui.services.plot_windows import get_last_figure, show_closed_loop_figure, show_open_loop_figure
 from gui.services.simulation_service import SimulationService, default_streckenparameter
 from gui.views.main_window import MainWindow
 
@@ -33,14 +35,28 @@ class MainPresenter:
         view.set_save_params_callback(self._save_params)
         view.set_export_callbacks(self._export_csv, self._export_png)
 
+    def _begin_simulation_work(self) -> None:
+        self.view.set_simulation_progress(0.0)
+        self.view.status_var.set("Simulation läuft …")
+
+    def _thread_progress_cb(self) -> Callable[[float], None]:
+        def cb(p: float) -> None:
+            self._root.after(0, lambda v=p: self.view.set_simulation_progress(v))
+
+        return cb
+
     def _save_params(self) -> None:
         updates = self.view.get_param_updates()
         self.state.streckenparameter.update(updates)
         self.service.update_streckenparameter(self.state.streckenparameter)
         messagebox.showinfo("Parameter", "Streckenparameter übernommen.", parent=self._root)
-        print("test")
+        self.view.status_var.set("Streckenparameter übernommen.")
+
     def _run_open_loop(self) -> None:
+        progress_cb = self._thread_progress_cb()
+
         def work() -> None:
+            self._root.after(0, self._begin_simulation_work)
             try:
                 v = self.view
                 prev = self.state.last_open if v.ol_compare.get() else None
@@ -75,6 +91,7 @@ class MainPresenter:
                     x_A_s0=xAs,
                     dx_A_s0=dxAs,
                     with_noise=noise,
+                    progress_callback=progress_cb,
                 )
                 self._root.after(
                     0,
@@ -83,19 +100,28 @@ class MainPresenter:
             except Exception as e:
                 self._root.after(
                     0,
-                    lambda: messagebox.showerror("Open-Loop", str(e), parent=self._root),
+                    lambda e=e: self._simulation_error("Open-Loop", e),
                 )
 
         threading.Thread(target=work, daemon=True).start()
+
+    def _simulation_error(self, title: str, e: Exception) -> None:
+        messagebox.showerror(title, str(e), parent=self._root)
+        self.view.set_simulation_progress(0.0)
+        self.view.status_var.set("Bereit. Plots erscheinen in separaten Fenstern.")
 
     def _finish_open(self, res: Any, prev: Any) -> None:
         self.state.last_open = res
         self.state.last_open_label = "Open-Loop"
         self._last_kind = "open"
-        self.view.plot_panel.show_open_loop(res, "Open-Loop", compare=prev)
+        show_open_loop_figure(res, title="Open-Loop", compare=prev)
+        self.view.status_var.set("Open-Loop abgeschlossen. Plot-Fenster geöffnet.")
 
     def _run_closed_loop(self) -> None:
+        progress_cb = self._thread_progress_cb()
+
         def work() -> None:
+            self._root.after(0, self._begin_simulation_work)
             try:
                 v = self.view
                 prev = self.state.last_closed
@@ -114,12 +140,12 @@ class MainPresenter:
                 use_xop = v.cl_use_xop.get()
 
                 spec: Dict[str, Any] = {}
-                if cid == "Zustandsrückführung + Vorfilter":
+                if cid == CONTROLLER_STATE_FEEDBACK:
                     spec["K"] = _parse_float_list(v.cl_sf_K.get())
                     if spec["K"].size != 5:
                         raise ValueError("K muss 5 Werte haben.")
                     spec["r"] = float(v.cl_sf_r.get())
-                elif cid == "Flatness + Rückführung":
+                elif cid == CONTROLLER_FLATNESS:
                     spec["K"] = _parse_float_list(v.cl_ff_K.get())
                     if spec["K"].size != 5:
                         raise ValueError("K muss 5 Werte haben.")
@@ -129,14 +155,8 @@ class MainPresenter:
                     spec["y0"] = float(v.cl_ff_y0.get())
                     spec["y1"] = float(v.cl_ff_y1.get())
                     spec["T_ff"] = float(v.cl_ff_T.get())
-                elif cid == "LQR":
-                    qd = _parse_float_list(v.cl_lqr_Q.get())
-                    if qd.size != 5:
-                        raise ValueError("Q diagonal: 5 Werte.")
-                    spec["Q_diag"] = qd
-                    spec["R"] = np.array([[float(v.cl_lqr_R.get())]])
                 else:
-                    raise ValueError(f"Controller: {cid}")
+                    raise ValueError(f"Unbekannter Controller: {cid}")
 
                 x0 = None
                 if not use_xop:
@@ -155,6 +175,7 @@ class MainPresenter:
                     atol=atol,
                     x0=x0,
                     xhat0=None,
+                    progress_callback=progress_cb,
                 )
                 self._root.after(
                     0,
@@ -163,7 +184,7 @@ class MainPresenter:
             except Exception as e:
                 self._root.after(
                     0,
-                    lambda: messagebox.showerror("Closed-Loop", str(e), parent=self._root),
+                    lambda e=e: self._simulation_error("Closed-Loop", e),
                 )
 
         threading.Thread(target=work, daemon=True).start()
@@ -171,7 +192,8 @@ class MainPresenter:
     def _finish_closed(self, res: Any, prev: Any) -> None:
         self.state.last_closed = res
         self._last_kind = "closed"
-        self.view.plot_panel.show_closed_loop(res, "Closed-Loop", compare=prev)
+        show_closed_loop_figure(res, title="Closed-Loop", compare=prev)
+        self.view.status_var.set("Closed-Loop abgeschlossen. Plot-Fenster geöffnet.")
 
     def _export_csv(self) -> None:
         if self._last_kind == "open" and self.state.last_open is not None:
@@ -217,5 +239,9 @@ class MainPresenter:
         )
         if not path:
             return
-        export_figure_png(self.view.plot_panel.fig, path)
+        fig = get_last_figure()
+        if fig is None:
+            messagebox.showwarning("Export", "Kein Plot-Fenster vorhanden.", parent=self._root)
+            return
+        export_figure_png(fig, path)
         messagebox.showinfo("Export", path, parent=self._root)

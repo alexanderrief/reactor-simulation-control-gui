@@ -7,6 +7,8 @@ from typing import Callable, Optional, Tuple
 
 import numpy as np
 
+ProgressCallback = Optional[Callable[[float], None]]
+
 
 class Solver(ABC):
     """Uniform interface: integrate dy/dt = fun(t, y) from t_span[0] to t_span[-1]."""
@@ -18,6 +20,8 @@ class Solver(ABC):
         t_span: Tuple[float, float],
         y0: np.ndarray,
         t_eval: Optional[np.ndarray] = None,
+        *,
+        progress_callback: ProgressCallback = None,
     ) -> Tuple[np.ndarray, np.ndarray]:
         """
         Parameters
@@ -27,6 +31,7 @@ class Solver(ABC):
         t_span : (t0, t1)
         y0 : initial state, 1d
         t_eval : optional time grid for output (same semantics as scipy solve_ivp).
+        progress_callback : optional ``f(p)`` with ``p`` in ``[0, 1]`` for UI progress.
 
         Returns
         -------
