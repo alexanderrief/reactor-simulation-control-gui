@@ -163,7 +163,7 @@ class MainPresenter:
                     spec["b"] = _parse_float_list(v.cl_ff_b.get())
                     if spec["b"].size != 4:
                         raise ValueError("b must contain 4 coefficients.")
-                    spec["y0"] = float(v.cl_ff_y0.get())
+                    spec["y0"] = 1.5
                     spec["y1"] = float(v.cl_ff_y1.get())
                     spec["T_ff"] = float(v.cl_ff_T.get())
                 else:

@@ -211,9 +211,9 @@ class MainWindow(ttk.Frame):
             solver_frame, textvariable=self.ol_solver, values=list_solvers(), state="readonly", width=30
         ).grid(row=r, column=1, sticky="w")
         r += 1
-        _row(solver_frame, r, "t_start [s]", self.ol_t0)
+        _row(solver_frame, r, "t_start", self.ol_t0)
         r += 1
-        _row(solver_frame, r, "t_end [s]", self.ol_t1)
+        _row(solver_frame, r, "t_end", self.ol_t1)
         r += 1
         _row(solver_frame, r, "dt [s]", self.ol_dt)
         r += 1
@@ -263,7 +263,6 @@ class MainWindow(ttk.Frame):
         self.cl_sf_r = tk.StringVar(value="0.5")
         # Flatness
         self.cl_ff_b = tk.StringVar(value="1, 191.65676, 1254.94886, 19.8582392")
-        self.cl_ff_y0 = tk.StringVar(value="1.5")
         self.cl_ff_y1 = tk.StringVar(value="0.5")
         self.cl_ff_T = tk.StringVar(value="300")
         self.cl_ff_K = tk.StringVar(value="10, 100, 100, 50, 1")
@@ -297,9 +296,9 @@ class MainWindow(ttk.Frame):
             solver_frame, textvariable=self.cl_mode, values=["nonlinear", "linear"], state="readonly", width=30
         ).grid(row=r, column=1, sticky="w")
         r += 1
-        _row(solver_frame, r, "t_start [s]", self.cl_t0)
+        _row(solver_frame, r, "t_start", self.cl_t0)
         r += 1
-        _row(solver_frame, r, "t_end [s]", self.cl_t1)
+        _row(solver_frame, r, "t_end", self.cl_t1)
         r += 1
         _row(solver_frame, r, "dt [s]", self.cl_dt)
         r += 1
@@ -326,16 +325,15 @@ class MainWindow(ttk.Frame):
         vf_frame = ttk.LabelFrame(tab, text="Prefilter")
         vf_frame.grid(row=4, column=0, sticky="ew", pady=(4, 6))
         vf_frame.columnconfigure(1, weight=1)
-        _row(vf_frame, 0, "r (target x_B)", self.cl_sf_r)
+        _row(vf_frame, 0, "x_B target", self.cl_sf_r)
 
         flatness_frame = ttk.LabelFrame(tab, text="Flatness")
         flatness_frame.grid(row=5, column=0, sticky="ew", pady=(4, 6))
         flatness_frame.columnconfigure(1, weight=1)
         _row(flatness_frame, 0, "b", self.cl_ff_b)
-        _row(flatness_frame, 1, "y0", self.cl_ff_y0)
-        _row(flatness_frame, 2, "y1", self.cl_ff_y1)
-        _row(flatness_frame, 3, "T (transition)", self.cl_ff_T)
-        _row(flatness_frame, 4, "K", self.cl_ff_K)
+        _row(flatness_frame, 1, "xB target", self.cl_ff_y1)
+        _row(flatness_frame, 2, "T (transition)", self.cl_ff_T)
+        _row(flatness_frame, 3, "K", self.cl_ff_K)
 
         ttk.Button(tab, text="Start simulation", command=self._run_closed_click).grid(
             row=6, column=0, sticky="w", pady=8

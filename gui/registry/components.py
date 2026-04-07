@@ -17,9 +17,9 @@ from libs.models import ReactorModel, SensorReactorModel
 from libs.observers import ReactorLuenbergerObserver
 from libs.solvers import EulerFixedSolver, RK4FixedSolver, ScipyIvpSolver
 
-# Öffentliche Controller-IDs (müssen mit build_controller übereinstimmen)
-CONTROLLER_FLATNESS = "Flatness + Zustandsrückführung"
-CONTROLLER_STATE_FEEDBACK = "Zustandsrückführung + Vorfilter"
+# Public controller IDs (must match build_controller)
+CONTROLLER_STATE_FEEDBACK = "State Feedback + Prefilter"
+CONTROLLER_FLATNESS = "State Feedback + Feedforward"
 
 
 def list_models() -> List[str]:
@@ -31,7 +31,7 @@ def list_solvers() -> List[str]:
 
 
 def list_controller_ids() -> List[str]:
-    return [CONTROLLER_FLATNESS, CONTROLLER_STATE_FEEDBACK]
+    return [CONTROLLER_STATE_FEEDBACK, CONTROLLER_FLATNESS]
 
 
 def _make_model(name: str, params: Dict[str, Any]):
