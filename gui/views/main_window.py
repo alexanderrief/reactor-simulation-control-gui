@@ -11,8 +11,7 @@ from gui.registry.components import list_controller_ids, list_models, list_solve
 
 def _scrollable_notebook_host(parent: tk.Widget) -> tuple[tk.Canvas, ttk.Notebook]:
     """
-    Notebook in einem vertikal scrollbaren Bereich: keine künstliche Leerfläche unter
-    den Formularen; bei kleinem Fenster bleibt die Fortschrittszeile unten sichtbar.
+    Notebook in einem vertikal scrollbaren Bereich
     """
     canvas = tk.Canvas(parent, highlightthickness=0)
     vsb = ttk.Scrollbar(parent, orient="vertical", command=canvas.yview)
