@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import threading
+import math
 from tkinter import filedialog, messagebox
 from typing import Any, Callable, Dict
 
@@ -21,6 +22,14 @@ def _parse_float_list(s: str) -> np.ndarray:
     return np.array([float(p) for p in parts], dtype=float)
 
 
+def _n_points_from_dt(t0: float, t1: float, dt: float) -> int:
+    if dt <= 0.0:
+        raise ValueError("dt must be > 0.")
+    if t1 <= t0:
+        raise ValueError("t_end must be greater than t_start.")
+    return max(2, int(math.floor((t1 - t0) / dt)) + 1)
+
+
 class MainPresenter:
     def __init__(self, view: MainWindow):
         self.view = view
@@ -37,7 +46,7 @@ class MainPresenter:
 
     def _begin_simulation_work(self) -> None:
         self.view.set_simulation_progress(0.0)
-        self.view.status_var.set("Simulation läuft …")
+        self.view.status_var.set("Simulation running ...")
 
     def _thread_progress_cb(self) -> Callable[[float], None]:
         def cb(p: float) -> None:
@@ -49,8 +58,8 @@ class MainPresenter:
         updates = self.view.get_param_updates()
         self.state.streckenparameter.update(updates)
         self.service.update_streckenparameter(self.state.streckenparameter)
-        messagebox.showinfo("Parameter", "Streckenparameter übernommen.", parent=self._root)
-        self.view.status_var.set("Streckenparameter übernommen.")
+        messagebox.showinfo("Parameters", "Plant parameters applied.", parent=self._root)
+        self.view.status_var.set("Plant parameters applied.")
 
     def _run_open_loop(self) -> None:
         progress_cb = self._thread_progress_cb()
@@ -71,7 +80,8 @@ class MainPresenter:
                 dxAs = float(v.ol_dxAs.get())
                 t0 = float(v.ol_t0.get())
                 t1 = float(v.ol_t1.get())
-                n = int(float(v.ol_n.get()))
+                dt = float(v.ol_dt.get())
+                n_points = _n_points_from_dt(t0, t1, dt)
                 rtol = float(v.ol_rtol.get())
                 atol = float(v.ol_atol.get())
                 noise = v.ol_noise.get()
@@ -82,7 +92,7 @@ class MainPresenter:
                     mt,
                     P,
                     (t0, t1),
-                    n,
+                    n_points,
                     rtol=rtol,
                     atol=atol,
                     T0=T0,
@@ -100,7 +110,7 @@ class MainPresenter:
             except Exception as e:
                 self._root.after(
                     0,
-                    lambda e=e: self._simulation_error("Open-Loop", e),
+                    lambda e=e: self._simulation_error("Open-loop", e),
                 )
 
         threading.Thread(target=work, daemon=True).start()
@@ -108,14 +118,14 @@ class MainPresenter:
     def _simulation_error(self, title: str, e: Exception) -> None:
         messagebox.showerror(title, str(e), parent=self._root)
         self.view.set_simulation_progress(0.0)
-        self.view.status_var.set("Bereit. Plots erscheinen in separaten Fenstern.")
+        self.view.status_var.set("Ready. Plots open in separate windows.")
 
     def _finish_open(self, res: Any, prev: Any) -> None:
         self.state.last_open = res
         self.state.last_open_label = "Open-Loop"
         self._last_kind = "open"
         show_open_loop_figure(res, title="Open-Loop", compare=prev)
-        self.view.status_var.set("Open-Loop abgeschlossen. Plot-Fenster geöffnet.")
+        self.view.status_var.set("Open-loop completed. Plot window opened.")
 
     def _run_closed_loop(self) -> None:
         progress_cb = self._thread_progress_cb()
@@ -131,32 +141,33 @@ class MainPresenter:
                 noise = v.cl_noise.get()
                 L = _parse_float_list(v.cl_L.get())
                 if L.size != 5:
-                    raise ValueError("L muss genau 5 Werte haben.")
+                    raise ValueError("L must contain exactly 5 values.")
                 t0 = float(v.cl_t0.get())
                 t1 = float(v.cl_t1.get())
-                n = int(float(v.cl_n.get()))
+                dt = float(v.cl_dt.get())
+                n_points = _n_points_from_dt(t0, t1, dt)
                 rtol = float(v.cl_rtol.get())
                 atol = float(v.cl_atol.get())
-                use_xop = v.cl_use_xop.get()
+                use_xop = True
 
                 spec: Dict[str, Any] = {}
                 if cid == CONTROLLER_STATE_FEEDBACK:
                     spec["K"] = _parse_float_list(v.cl_sf_K.get())
                     if spec["K"].size != 5:
-                        raise ValueError("K muss 5 Werte haben.")
+                        raise ValueError("K must contain 5 values.")
                     spec["r"] = float(v.cl_sf_r.get())
                 elif cid == CONTROLLER_FLATNESS:
                     spec["K"] = _parse_float_list(v.cl_ff_K.get())
                     if spec["K"].size != 5:
-                        raise ValueError("K muss 5 Werte haben.")
+                        raise ValueError("K must contain 5 values.")
                     spec["b"] = _parse_float_list(v.cl_ff_b.get())
                     if spec["b"].size != 4:
-                        raise ValueError("b muss 4 Koeffizienten haben.")
+                        raise ValueError("b must contain 4 coefficients.")
                     spec["y0"] = float(v.cl_ff_y0.get())
                     spec["y1"] = float(v.cl_ff_y1.get())
                     spec["T_ff"] = float(v.cl_ff_T.get())
                 else:
-                    raise ValueError(f"Unbekannter Controller: {cid}")
+                    raise ValueError(f"Unknown controller: {cid}")
 
                 x0 = None
                 if not use_xop:
@@ -170,7 +181,7 @@ class MainPresenter:
                     mode,
                     noise,
                     (t0, t1),
-                    n,
+                    n_points,
                     rtol=rtol,
                     atol=atol,
                     x0=x0,
@@ -184,7 +195,7 @@ class MainPresenter:
             except Exception as e:
                 self._root.after(
                     0,
-                    lambda e=e: self._simulation_error("Closed-Loop", e),
+                    lambda e=e: self._simulation_error("Closed-loop", e),
                 )
 
         threading.Thread(target=work, daemon=True).start()
@@ -193,7 +204,7 @@ class MainPresenter:
         self.state.last_closed = res
         self._last_kind = "closed"
         show_closed_loop_figure(res, title="Closed-Loop", compare=prev)
-        self.view.status_var.set("Closed-Loop abgeschlossen. Plot-Fenster geöffnet.")
+        self.view.status_var.set("Closed-loop completed. Plot window opened.")
 
     def _export_csv(self) -> None:
         if self._last_kind == "open" and self.state.last_open is not None:
@@ -229,7 +240,7 @@ class MainPresenter:
             np.savetxt(path, block.T, delimiter=",", comments="")
             messagebox.showinfo("Export", path, parent=self._root)
         else:
-            messagebox.showwarning("Export", "Keine Simulation vorhanden.", parent=self._root)
+            messagebox.showwarning("Export", "No simulation result available.", parent=self._root)
 
     def _export_png(self) -> None:
         path = filedialog.asksaveasfilename(
@@ -241,7 +252,7 @@ class MainPresenter:
             return
         fig = get_last_figure()
         if fig is None:
-            messagebox.showwarning("Export", "Kein Plot-Fenster vorhanden.", parent=self._root)
+            messagebox.showwarning("Export", "No plot window available.", parent=self._root)
             return
         export_figure_png(fig, path)
         messagebox.showinfo("Export", path, parent=self._root)

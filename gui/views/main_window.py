@@ -1,4 +1,4 @@
-"""Hauptfenster: Tabs Open-Loop, Closed-Loop, Streckenparameter."""
+"""Main window: Open-loop, closed-loop, and plant parameter tabs."""
 
 from __future__ import annotations
 
@@ -53,7 +53,7 @@ def _row(parent: tk.Widget, r: int, label: str, var: tk.Variable) -> None:
 
 
 class MainWindow(ttk.Frame):
-    """Stellt UI-Variablen bereit; Aktionen über Callbacks."""
+    """Provides UI variables; actions are connected via callbacks."""
 
     def __init__(self, master: tk.Tk):
         super().__init__(master)
@@ -63,7 +63,7 @@ class MainWindow(ttk.Frame):
         self.columnconfigure(0, weight=1)
         self.rowconfigure(1, weight=1)
 
-        self.status_var = tk.StringVar(value="Bereit. Plots erscheinen in separaten Fenstern.")
+        self.status_var = tk.StringVar(value="Ready. Plots open in separate windows.")
 
         self._on_run_open: Optional[Callable[[], None]] = None
         self._on_run_closed: Optional[Callable[[], None]] = None
@@ -73,13 +73,13 @@ class MainWindow(ttk.Frame):
 
         bar = ttk.Frame(self)
         bar.grid(row=0, column=0, sticky="ew")
-        ttk.Label(bar, text="PR Simulation – Steuerzentrale", font=("Segoe UI", 12, "bold")).pack(
+        ttk.Label(bar, text="PR Simulation - Control Center", font=("Segoe UI", 12, "bold")).pack(
             side=tk.LEFT
         )
-        ttk.Button(bar, text="CSV exportieren", command=self._export_csv_click).pack(
+        ttk.Button(bar, text="Export CSV", command=self._export_csv_click).pack(
             side=tk.RIGHT, padx=4
         )
-        ttk.Button(bar, text="Plot als PNG", command=self._export_png_click).pack(side=tk.RIGHT)
+        ttk.Button(bar, text="Export PNG", command=self._export_png_click).pack(side=tk.RIGHT)
 
         mid = ttk.Frame(self)
         mid.grid(row=1, column=0, sticky="nsew", pady=(0, 2))
@@ -93,7 +93,7 @@ class MainWindow(ttk.Frame):
         prog = ttk.Frame(self)
         prog.grid(row=2, column=0, sticky="ew", pady=(2, 0))
         prog.columnconfigure(1, weight=1)
-        ttk.Label(prog, text="Fortschritt (Simulation):").grid(
+        ttk.Label(prog, text="Simulation progress:").grid(
             row=0, column=0, sticky="w", padx=(0, 8)
         )
         ttk.Progressbar(
@@ -146,7 +146,7 @@ class MainWindow(ttk.Frame):
     def _build_tab_open(self, nb: ttk.Notebook) -> None:
         tab = ttk.Frame(nb, padding=8)
         nb.add(tab, text="Open-Loop")
-        tab.columnconfigure(1, weight=1)
+        tab.columnconfigure(0, weight=1)
 
         self.ol_model = tk.StringVar(value=list_models()[0])
         self.ol_solver = tk.StringVar(value=list_solvers()[0])
@@ -159,60 +159,82 @@ class MainWindow(ttk.Frame):
         self.ol_dxAs = tk.StringVar(value="0.0")
         self.ol_t0 = tk.StringVar(value="0")
         self.ol_t1 = tk.StringVar(value="200")
-        self.ol_n = tk.StringVar(value="400")
+        self.ol_dt = tk.StringVar(value="0.01")
         self.ol_rtol = tk.StringVar(value="1e-6")
         self.ol_atol = tk.StringVar(value="1e-8")
         self.ol_noise = tk.BooleanVar(value=False)
         self.ol_compare = tk.BooleanVar(value=False)
 
+        model_frame = ttk.LabelFrame(tab, text="Model")
+        model_frame.grid(row=0, column=0, sticky="ew", pady=(4, 6))
+        model_frame.columnconfigure(1, weight=1)
+
         r = 0
-        ttk.Label(tab, text="Modell").grid(row=r, column=0, sticky="w")
+        ttk.Label(model_frame, text="Model").grid(row=r, column=0, sticky="w")
         ttk.Combobox(
-            tab, textvariable=self.ol_model, values=list_models(), state="readonly", width=30
+            model_frame,
+            textvariable=self.ol_model,
+            values=list_models(),
+            state="readonly",
+            width=30,
         ).grid(row=r, column=1, sticky="w")
         r += 1
-        ttk.Label(tab, text="Solver").grid(row=r, column=0, sticky="w")
+        ttk.Label(model_frame, text="Model type").grid(row=r, column=0, sticky="w")
         ttk.Combobox(
-            tab, textvariable=self.ol_solver, values=list_solvers(), state="readonly", width=30
+            model_frame, textvariable=self.ol_mode, values=["nonlinear", "linear"], state="readonly", width=30
+        ).grid(row=r, column=1, sticky="w")
+
+        init_frame = ttk.LabelFrame(tab, text="Initial values")
+        init_frame.grid(row=1, column=0, sticky="ew", pady=(4, 6))
+        init_frame.columnconfigure(1, weight=1)
+
+        r = 0
+        _row(init_frame, r, "P (W)", self.ol_P)
+        r += 1
+        _row(init_frame, r, "T0 (K)", self.ol_T0)
+        r += 1
+        _row(init_frame, r, "x_A0", self.ol_xA)
+        r += 1
+        _row(init_frame, r, "x_B0", self.ol_xB)
+        r += 1
+        _row(init_frame, r, "x_A,s0", self.ol_xAs)
+        r += 1
+        _row(init_frame, r, "dx_A,s0", self.ol_dxAs)
+
+        solver_frame = ttk.LabelFrame(tab, text="Solver")
+        solver_frame.grid(row=2, column=0, sticky="ew", pady=(4, 6))
+        solver_frame.columnconfigure(1, weight=1)
+
+        r = 0
+        ttk.Label(solver_frame, text="Solver").grid(row=r, column=0, sticky="w")
+        ttk.Combobox(
+            solver_frame, textvariable=self.ol_solver, values=list_solvers(), state="readonly", width=30
         ).grid(row=r, column=1, sticky="w")
         r += 1
-        ttk.Label(tab, text="Modelltyp").grid(row=r, column=0, sticky="w")
-        ttk.Combobox(
-            tab, textvariable=self.ol_mode, values=["nonlinear", "linear"], state="readonly"
+        _row(solver_frame, r, "t_start [s]", self.ol_t0)
+        r += 1
+        _row(solver_frame, r, "t_end [s]", self.ol_t1)
+        r += 1
+        _row(solver_frame, r, "dt [s]", self.ol_dt)
+        r += 1
+        _row(solver_frame, r, "rtol (SciPy)", self.ol_rtol)
+        r += 1
+        _row(solver_frame, r, "atol (SciPy)", self.ol_atol)
+
+        extras_frame = ttk.LabelFrame(tab, text="Extra options")
+        extras_frame.grid(row=3, column=0, sticky="ew", pady=(4, 6))
+        extras_frame.columnconfigure(1, weight=1)
+
+        r = 0
+        ttk.Checkbutton(
+            extras_frame, text="Measurement noise (sensor model only)", variable=self.ol_noise
         ).grid(row=r, column=1, sticky="w")
-        r += 1
-        _row(tab, r, "P (W)", self.ol_P)
-        r += 1
-        _row(tab, r, "T0 (K)", self.ol_T0)
-        r += 1
-        _row(tab, r, "x_A0", self.ol_xA)
-        r += 1
-        _row(tab, r, "x_B0", self.ol_xB)
-        r += 1
-        _row(tab, r, "x_A,s0 (nur Sensor)", self.ol_xAs)
-        r += 1
-        _row(tab, r, "dx_A,s0 (nur Sensor)", self.ol_dxAs)
-        r += 1
-        _row(tab, r, "t_start", self.ol_t0)
-        r += 1
-        _row(tab, r, "t_ende", self.ol_t1)
-        r += 1
-        _row(tab, r, "Anzahl Zeitschritte", self.ol_n)
-        r += 1
-        _row(tab, r, "rtol (SciPy)", self.ol_rtol)
-        r += 1
-        _row(tab, r, "atol (SciPy)", self.ol_atol)
-        r += 1
-        ttk.Checkbutton(tab, text="Messrauschen (nur Sensormodell)", variable=self.ol_noise).grid(
-            row=r, column=1, sticky="w"
-        )
         r += 1
         ttk.Checkbutton(
-            tab, text="Vergleich mit vorherigem Lauf einblenden", variable=self.ol_compare
+            extras_frame, text="Compare with previous run", variable=self.ol_compare
         ).grid(row=r, column=1, sticky="w")
-        r += 1
-        ttk.Button(tab, text="Simulation starten", command=self._run_open_click).grid(
-            row=r, column=1, sticky="w", pady=8
+        ttk.Button(tab, text="Start simulation", command=self._run_open_click).grid(
+            row=4, column=0, sticky="w", pady=8
         )
 
     def _run_open_click(self) -> None:
@@ -223,7 +245,7 @@ class MainWindow(ttk.Frame):
     def _build_tab_closed(self, nb: ttk.Notebook) -> None:
         tab = ttk.Frame(nb, padding=8)
         nb.add(tab, text="Closed-Loop")
-        tab.columnconfigure(1, weight=1)
+        tab.columnconfigure(0, weight=1)
 
         self.cl_controller = tk.StringVar(value=list_controller_ids()[0])
         # Adaptiver SciPy-Solver ist robuster für nichtlinearen Closed-Loop (RK4 kann instabil werden).
@@ -233,11 +255,9 @@ class MainWindow(ttk.Frame):
         self.cl_L = tk.StringVar(value="-0.1, 5, 5, 1, 0.01")
         self.cl_t0 = tk.StringVar(value="0")
         self.cl_t1 = tk.StringVar(value="400")
-        self.cl_n = tk.StringVar(value="4000")
+        self.cl_dt = tk.StringVar(value="0.01")
         self.cl_rtol = tk.StringVar(value="1e-6")
         self.cl_atol = tk.StringVar(value="1e-8")
-        self.cl_use_xop = tk.BooleanVar(value=True)
-
         # Zustandsrückführung
         self.cl_sf_K = tk.StringVar(value="10, 100, 100, 50, 1")
         self.cl_sf_r = tk.StringVar(value="0.5")
@@ -248,76 +268,77 @@ class MainWindow(ttk.Frame):
         self.cl_ff_T = tk.StringVar(value="300")
         self.cl_ff_K = tk.StringVar(value="10, 100, 100, 50, 1")
 
+        controller_frame = ttk.LabelFrame(tab, text="Controller")
+        controller_frame.grid(row=1, column=0, sticky="ew", pady=(4, 6))
+        controller_frame.columnconfigure(1, weight=1)
+
         r = 0
-        ttk.Label(tab, text="Controller").grid(row=r, column=0, sticky="w")
+        ttk.Label(controller_frame, text="Controller").grid(row=r, column=0, sticky="w")
         ttk.Combobox(
-            tab,
+            controller_frame,
             textvariable=self.cl_controller,
             values=list_controller_ids(),
             state="readonly",
-            width=32,
+            width=30,
         ).grid(row=r, column=1, sticky="w")
-        r += 1
-        ttk.Label(tab, text="Solver").grid(row=r, column=0, sticky="w")
+
+        solver_frame = ttk.LabelFrame(tab, text="Solver")
+        solver_frame.grid(row=0, column=0, sticky="ew", pady=(4, 6))
+        solver_frame.columnconfigure(1, weight=1)
+
+        r = 0
+        ttk.Label(solver_frame, text="Solver").grid(row=r, column=0, sticky="w")
         ttk.Combobox(
-            tab, textvariable=self.cl_solver, values=list_solvers(), state="readonly", width=32
+            solver_frame, textvariable=self.cl_solver, values=list_solvers(), state="readonly", width=30
         ).grid(row=r, column=1, sticky="w")
         r += 1
-        ttk.Label(tab, text="Streckenmodus").grid(row=r, column=0, sticky="w")
+        ttk.Label(solver_frame, text="Plant mode").grid(row=r, column=0, sticky="w")
         ttk.Combobox(
-            tab, textvariable=self.cl_mode, values=["nonlinear", "linear"], state="readonly"
+            solver_frame, textvariable=self.cl_mode, values=["nonlinear", "linear"], state="readonly", width=30
         ).grid(row=r, column=1, sticky="w")
         r += 1
-        ttk.Checkbutton(tab, text="Messrauschen", variable=self.cl_noise).grid(
-            row=r, column=1, sticky="w"
-        )
+        _row(solver_frame, r, "t_start [s]", self.cl_t0)
         r += 1
-        _row(tab, r, "L (Beobachter, 5 Werte)", self.cl_L)
+        _row(solver_frame, r, "t_end [s]", self.cl_t1)
         r += 1
-        _row(tab, r, "t_start", self.cl_t0)
+        _row(solver_frame, r, "dt [s]", self.cl_dt)
         r += 1
-        _row(tab, r, "t_ende", self.cl_t1)
+        _row(solver_frame, r, "rtol", self.cl_rtol)
         r += 1
-        _row(tab, r, "Anzahl Zeitschritte", self.cl_n)
-        r += 1
-        _row(tab, r, "rtol", self.cl_rtol)
-        r += 1
-        _row(tab, r, "atol", self.cl_atol)
+        _row(solver_frame, r, "atol", self.cl_atol)
+
+        observer_frame = ttk.LabelFrame(tab, text="Observer")
+        observer_frame.grid(row=2, column=0, sticky="ew", pady=(4, 6))
+        observer_frame.columnconfigure(1, weight=1)
+
+        r = 0
+        _row(observer_frame, r, "L (observer, 5 values)", self.cl_L)
         r += 1
         ttk.Checkbutton(
-            tab, text="Anfang = Arbeitspunkt x_op", variable=self.cl_use_xop
+            observer_frame, text="Measurement noise", variable=self.cl_noise
         ).grid(row=r, column=1, sticky="w")
-        r += 1
 
-        sep = ttk.Separator(tab, orient=tk.HORIZONTAL)
-        sep.grid(row=r, column=0, columnspan=2, sticky="ew", pady=8)
-        r += 1
-        ttk.Label(tab, text="Zustandsrückführung: K (5), r", font=("Segoe UI", 9, "bold")).grid(
-            row=r, column=0, columnspan=2, sticky="w"
-        )
-        r += 1
-        _row(tab, r, "K", self.cl_sf_K)
-        r += 1
-        _row(tab, r, "r (Soll x_B)", self.cl_sf_r)
-        r += 1
+        sf_frame = ttk.LabelFrame(tab, text="State feedback")
+        sf_frame.grid(row=3, column=0, sticky="ew", pady=(4, 6))
+        sf_frame.columnconfigure(1, weight=1)
+        _row(sf_frame, 0, "K", self.cl_sf_K)
 
-        ttk.Label(tab, text="Flatness: b (4), y0, y1, T, K (5)", font=("Segoe UI", 9, "bold")).grid(
-            row=r, column=0, columnspan=2, sticky="w", pady=(8, 0)
-        )
-        r += 1
-        _row(tab, r, "b", self.cl_ff_b)
-        r += 1
-        _row(tab, r, "y0", self.cl_ff_y0)
-        r += 1
-        _row(tab, r, "y1", self.cl_ff_y1)
-        r += 1
-        _row(tab, r, "T (Übergang)", self.cl_ff_T)
-        r += 1
-        _row(tab, r, "K", self.cl_ff_K)
-        r += 1
+        vf_frame = ttk.LabelFrame(tab, text="Prefilter")
+        vf_frame.grid(row=4, column=0, sticky="ew", pady=(4, 6))
+        vf_frame.columnconfigure(1, weight=1)
+        _row(vf_frame, 0, "r (target x_B)", self.cl_sf_r)
 
-        ttk.Button(tab, text="Simulation starten", command=self._run_closed_click).grid(
-            row=r, column=1, sticky="w", pady=8
+        flatness_frame = ttk.LabelFrame(tab, text="Flatness")
+        flatness_frame.grid(row=5, column=0, sticky="ew", pady=(4, 6))
+        flatness_frame.columnconfigure(1, weight=1)
+        _row(flatness_frame, 0, "b", self.cl_ff_b)
+        _row(flatness_frame, 1, "y0", self.cl_ff_y0)
+        _row(flatness_frame, 2, "y1", self.cl_ff_y1)
+        _row(flatness_frame, 3, "T (transition)", self.cl_ff_T)
+        _row(flatness_frame, 4, "K", self.cl_ff_K)
+
+        ttk.Button(tab, text="Start simulation", command=self._run_closed_click).grid(
+            row=6, column=0, sticky="w", pady=8
         )
 
     def _run_closed_click(self) -> None:
@@ -327,7 +348,7 @@ class MainWindow(ttk.Frame):
     # --- Params tab ---
     def _build_tab_params(self, nb: ttk.Notebook) -> None:
         tab = ttk.Frame(nb, padding=8)
-        nb.add(tab, text="Streckenparameter")
+        nb.add(tab, text="Plant parameters")
         self.param_vars: Dict[str, tk.StringVar] = {}
         keys: List[str] = [
             "V",
@@ -356,7 +377,7 @@ class MainWindow(ttk.Frame):
         for i, k in enumerate(keys):
             self.param_vars[k] = tk.StringVar(value="")
             _row(tab, i, k, self.param_vars[k])
-        ttk.Button(tab, text="Werte übernehmen (Simulation)", command=self._save_params_click).grid(
+        ttk.Button(tab, text="Apply values (simulation)", command=self._save_params_click).grid(
             row=len(keys), column=1, sticky="w", pady=8
         )
 

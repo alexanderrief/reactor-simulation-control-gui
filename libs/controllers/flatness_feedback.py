@@ -47,7 +47,6 @@ class FlatnessFeedbackController(Controller):
         return float(u)
 
     def print_info(self) -> None:
-        print("K =")
-        print(self.K)
-        print("P_ff_function =")
-        print(self.P_ff_function)
+        print("u_op =")
+        print(self.u_op)
+        
